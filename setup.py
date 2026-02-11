@@ -41,9 +41,10 @@ if not SKIP_CUDA_BUILD:
     HAS_SM89 = False
     HAS_SM90 = False
     HAS_SM120 = False
+    HAS_SM121 = False
 
     # Supported NVIDIA GPU architectures.
-    SUPPORTED_ARCHS = {"8.0", "8.6", "8.9", "9.0", "12.0"}
+    SUPPORTED_ARCHS = {"8.0", "8.6", "8.9", "9.0", "12.0", "12.1"}
 
     # Compiler flags.
     CXX_FLAGS = ["-g", "-O3", "-fopenmp", "-lgomp", "-std=c++17", "-DENABLE_BF16"]
@@ -133,9 +134,9 @@ if not SKIP_CUDA_BUILD:
     if nvcc_cuda_version < Version("12.3") and any(cc.startswith("9.0") for cc in compute_capabilities):
         raise RuntimeError(
             "CUDA 12.3 or higher is required for compute capability 9.0.")
-    if nvcc_cuda_version < Version("12.8") and any(cc.startswith("12.0") for cc in compute_capabilities):
+    if nvcc_cuda_version < Version("12.8") and any(cc.startswith("12.0") or cc.startswith("12.1") for cc in compute_capabilities):
         raise RuntimeError(
-            "CUDA 12.8 or higher is required for compute capability 12.0.")
+            "CUDA 12.8 or higher is required for compute capability 12.x.")
 
     # Add target compute capabilities to NVCC flags.
     for capability in compute_capabilities:
@@ -153,7 +154,10 @@ if not SKIP_CUDA_BUILD:
             num = "90a"
         elif capability.startswith("12.0"):
             HAS_SM120 = True
-            num = "120"
+            num = "120a"
+        elif capability.startswith("12.1"):
+            HAS_SM121 = True
+            num = "121a"
         else:
             continue
         NVCC_FLAGS += ["-gencode", f"arch=compute_{num},code=sm_{num}"]
@@ -163,7 +167,7 @@ if not SKIP_CUDA_BUILD:
     # Fused kernels and QAttn variants
     from torch.utils.cpp_extension import CUDAExtension
 
-    if HAS_SM80 or HAS_SM86 or HAS_SM89 or HAS_SM90 or HAS_SM120:
+    if HAS_SM80 or HAS_SM86 or HAS_SM89 or HAS_SM90 or HAS_SM120 or HAS_SM121:
         ext_modules.append(
             CUDAExtension(
                 name="sageattention._qattn_sm80",
@@ -175,7 +179,7 @@ if not SKIP_CUDA_BUILD:
             )
         )
 
-    if HAS_SM89 or HAS_SM90 or HAS_SM120:
+    if HAS_SM89 or HAS_SM90 or HAS_SM120 or HAS_SM121:
         ext_modules.append(
             CUDAExtension(
                 name="sageattention._qattn_sm89",
